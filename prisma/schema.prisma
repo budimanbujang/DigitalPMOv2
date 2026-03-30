@@ -1,0 +1,140 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Project {
+  id                   String               @id @default(cuid())
+  name                 String
+  description          String?
+  status               String               @default("NOT_STARTED") // NOT_STARTED, IN_PROGRESS, ON_HOLD, COMPLETED, CANCELLED
+  priority             String               @default("MEDIUM") // LOW, MEDIUM, HIGH, CRITICAL
+  healthStatus         String               @default("GREEN") // GREEN, AMBER, RED
+  startDate            DateTime
+  endDate              DateTime
+  completionPercentage Float                @default(0)
+  totalBudget          Float                @default(0)
+  createdAt            DateTime             @default(now())
+  updatedAt            DateTime             @updatedAt
+  tasks                Task[]
+  milestones           Milestone[]
+  budgetItems          BudgetItem[]
+  alerts               Alert[]
+  insights             Insight[]
+  stakeholders         ProjectStakeholder[]
+}
+
+model Task {
+  id             String     @id @default(cuid())
+  projectId      String
+  project        Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  title          String
+  description    String?
+  status         String     @default("TODO") // TODO, IN_PROGRESS, BLOCKED, DONE
+  priority       String     @default("MEDIUM") // LOW, MEDIUM, HIGH, CRITICAL
+  assigneeId     String?
+  assignee       Stakeholder? @relation(fields: [assigneeId], references: [id])
+  dueDate        DateTime?
+  completedAt    DateTime?
+  lastActivityAt DateTime   @default(now())
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+  alerts         Alert[]
+  chaseLogs      ChaseLog[]
+}
+
+model Milestone {
+  id          String    @id @default(cuid())
+  projectId   String
+  project     Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  title       String
+  description String?
+  dueDate     DateTime
+  completedAt DateTime?
+  status      String    @default("PENDING") // PENDING, ACHIEVED, MISSED, AT_RISK
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model BudgetItem {
+  id             String   @id @default(cuid())
+  projectId      String
+  project        Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  category       String   // DEVELOPMENT, INFRASTRUCTURE, CONSULTING, LICENSES, OPERATIONS, OTHER
+  description    String
+  plannedAmount  Float
+  actualAmount   Float    @default(0)
+  forecastAmount Float    @default(0)
+  date           DateTime
+  createdAt      DateTime @default(now())
+}
+
+model Stakeholder {
+  id                String               @id @default(cuid())
+  name              String
+  email             String               @unique
+  role              String               // PMO_LEAD, PROJECT_MANAGER, TEAM_MEMBER, SPONSOR, EXECUTIVE
+  department        String?
+  avatarUrl         String?
+  createdAt         DateTime             @default(now())
+  tasks             Task[]
+  projects          ProjectStakeholder[]
+  alerts            Alert[]
+  chaseLogs         ChaseLog[]
+}
+
+model ProjectStakeholder {
+  id            String      @id @default(cuid())
+  projectId     String
+  project       Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  stakeholderId String
+  stakeholder   Stakeholder @relation(fields: [stakeholderId], references: [id], onDelete: Cascade)
+  roleInProject String      // Lead, Contributor, Reviewer, Sponsor
+
+  @@unique([projectId, stakeholderId])
+}
+
+model Alert {
+  id             String      @id @default(cuid())
+  projectId      String?
+  project        Project?    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  taskId         String?
+  task           Task?       @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  type           String      // DEADLINE_RISK, BUDGET_OVERRUN, STAGNANT_TASK, MILESTONE_AT_RISK, RESOURCE_CONFLICT
+  severity       String      // INFO, WARNING, CRITICAL
+  title          String
+  message        String
+  isRead         Boolean     @default(false)
+  isAcknowledged Boolean     @default(false)
+  recipientId    String?
+  recipient      Stakeholder? @relation(fields: [recipientId], references: [id])
+  createdAt      DateTime    @default(now())
+}
+
+model Insight {
+  id         String   @id @default(cuid())
+  projectId  String?
+  project    Project? @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  type       String   // GAP_ANALYSIS, RISK_ASSESSMENT, RECOMMENDATION, TREND, FORECAST
+  title      String
+  content    String
+  confidence Float    @default(0.8)
+  metadata   String?  // JSON string
+  createdAt  DateTime @default(now())
+}
+
+model ChaseLog {
+  id                 String      @id @default(cuid())
+  taskId             String
+  task               Task        @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  stakeholderId      String
+  stakeholder        Stakeholder @relation(fields: [stakeholderId], references: [id])
+  message            String
+  channel            String      @default("IN_APP") // EMAIL, IN_APP, SLACK
+  sentAt             DateTime    @default(now())
+  responseReceivedAt DateTime?
+}
