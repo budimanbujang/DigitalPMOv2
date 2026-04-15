@@ -1,48 +1,50 @@
-import PortfolioSummary from '@/components/dashboard/PortfolioSummary';
-import ProjectStatusChart from '@/components/dashboard/ProjectStatusChart';
-import BudgetOverviewChart from '@/components/dashboard/BudgetOverviewChart';
-import RecentAlerts from '@/components/dashboard/RecentAlerts';
-import AIInsightsWidget from '@/components/dashboard/AIInsightsWidget';
-import ProjectTimeline from '@/components/dashboard/ProjectTimeline';
+'use client';
 
-export default function DashboardPage() {
+import { useState, useEffect } from 'react';
+import Sidebar, { type Section } from '@/components/Sidebar';
+import Dashboard from '@/components/sections/Dashboard';
+import Projects from '@/components/sections/Projects';
+import Tasks from '@/components/sections/Tasks';
+import Budget from '@/components/sections/Budget';
+import Insights from '@/components/sections/Insights';
+import Alerts from '@/components/sections/Alerts';
+import Stakeholders from '@/components/sections/Stakeholders';
+import { store } from '@/lib/store';
+
+export default function Page() {
+  const [mounted, setMounted] = useState(false);
+  const [section, setSection] = useState<Section>('dashboard');
+  const [alertCount, setAlertCount] = useState(0);
+
+  useEffect(() => {
+    setMounted(true);
+    setAlertCount(store.alerts().filter(a => !a.isAcknowledged).length);
+    const timer = setInterval(() => {
+      setAlertCount(store.alerts().filter(a => !a.isAcknowledged).length);
+    }, 2000);
+    return () => clearInterval(timer);
+  }, [section]);
+
+  if (!mounted) {
+    return (
+      <div className="flex h-screen items-center justify-center bg-gray-50">
+        <div className="text-sm text-gray-500">Loading Digital PMO...</div>
+      </div>
+    );
+  }
+
   return (
-    <div className="space-y-6 p-6 lg:p-8">
-      {/* Page header */}
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-gray-900">
-          Portfolio Dashboard
-        </h1>
-        <p className="mt-1 text-sm text-gray-500">
-          Real-time overview of all projects, budgets, and AI-powered insights.
-        </p>
-      </div>
-
-      {/* Row 1: KPI Summary (full width) */}
-      <PortfolioSummary />
-
-      {/* Row 2: Status Chart + Budget Chart */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <div className="lg:col-span-1">
-          <ProjectStatusChart />
-        </div>
-        <div className="lg:col-span-2">
-          <BudgetOverviewChart />
-        </div>
-      </div>
-
-      {/* Row 3: AI Insights + Project Timeline */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <div className="lg:col-span-1">
-          <AIInsightsWidget />
-        </div>
-        <div className="lg:col-span-2">
-          <ProjectTimeline />
-        </div>
-      </div>
-
-      {/* Row 4: Recent Alerts (full width) */}
-      <RecentAlerts />
+    <div className="min-h-screen bg-gray-50">
+      <Sidebar active={section} onChange={setSection} alertCount={alertCount} />
+      <main className="ml-64">
+        {section === 'dashboard' && <Dashboard onNavigate={setSection} />}
+        {section === 'projects' && <Projects />}
+        {section === 'tasks' && <Tasks />}
+        {section === 'budget' && <Budget />}
+        {section === 'insights' && <Insights />}
+        {section === 'alerts' && <Alerts />}
+        {section === 'stakeholders' && <Stakeholders />}
+      </main>
     </div>
   );
 }
